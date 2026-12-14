@@ -91,6 +91,15 @@ const ev = (title, day = 1) => ({ title, start: Date.UTC(2026, 9, day), end: nul
   const o = new LocalDocStore({ now: tick, persist: () => {} }); o.add(ev('a'));
   assert.strictEqual(o.claimOwner('u1'), false); assert.strictEqual(o.list().length, 1, '처음 로그인은 기존 일정을 그대로 가져감');
   assert.strictEqual(o.claimOwner('u2'), true); assert.strictEqual(o.list().length, 0, '다른 계정이면 비움');
+  // 서버(Firebase 프로젝트)를 옮길 때: 예전 파일(project 없음)·다른 프로젝트면 일정을 지킨다. 같은 프로젝트의 다른 계정이면 예전처럼 비운다.
+  const mv = new LocalDocStore({ now: tick, persist: () => {}, data: { owner: 'old', events: [{ id: 'k', title: 'k', start: 1, updatedAt: tick() }] } });
+  assert.strictEqual(mv.claimOwner('new', 'p2'), false); assert.strictEqual(mv.list().length, 1, '프로젝트를 옮기면 일정 유지');
+  assert.strictEqual(mv.owner, 'new'); assert.strictEqual(mv.snapshot().project, 'p2');
+  assert.strictEqual(mv.claimOwner('new', 'p2'), false, '같은 계정·같은 프로젝트는 그대로');
+  assert.strictEqual(mv.claimOwner('other', 'p2'), true); assert.strictEqual(mv.list().length, 0, '같은 프로젝트의 다른 계정이면 비움');
+  const kept = new LocalDocStore({ now: tick, persist: () => {}, data: { owner: 'u1', project: 'p1', events: [{ id: 'm', title: 'm', start: 1, updatedAt: tick() }] } });
+  assert.strictEqual(kept.claimOwner('u9', 'p3'), false); assert.strictEqual(kept.list().length, 1, '기록된 프로젝트와 달라도 유지');
+  assert.strictEqual(new LocalDocStore({ persist: () => {} }).snapshot().project, undefined, '프로젝트를 모르면 파일에 쓰지 않음');
   const imp = new LocalDocStore({ now: tick, persist: () => {} });
   assert.deepStrictEqual(imp.importData({ events: [{ id: 'p1', title: 'PC일정', start: 5, updatedAt: 50 }, { title: '', start: 1 }] }), { added: 1, updated: 0 });
   assert.deepStrictEqual(imp.importData({ events: [{ id: 'p1', title: 'PC일정(수정)', start: 5, updatedAt: 60 }] }), { added: 0, updated: 1 });
@@ -145,6 +154,22 @@ const ev = (title, day = 1) => ({ title, start: Date.UTC(2026, 9, day), end: nul
   const late = device(be, '새 폰'); late.signIn(); await settle();
   assert.deepStrictEqual(late.titles(), pc.titles());
   ok('새 기기로 로그인하면 전체 일정을 받아 옴');
+
+  // 새 서버로 옮기기: 두 기기가 예전 서버 계정(owner)으로 쓰던 일정(삭제 표시 포함)이 빈 새 서버로 모두 올라가 합쳐진다
+  const nb = new Backend();
+  const movers = [pc, phone].map((d) => {
+    const store = new LocalDocStore({ now: tick, persist: () => {}, data: { ...d.store.snapshot(), owner: 'old-uid' } });
+    const dev = { online: true }; const f = nb.fsFor(dev); let h;
+    const engine = new SyncEngine({ store, remote: { start: (x) => { h = x; }, push: (docs) => pushDocs(f, null, 'u1', docs) } }); engine.start();
+    return { store, signIn: () => listen(f, null, 'u1', { onSnapshot: (docs, m) => { store.claimOwner('new-uid', 'new-project'); h.onSnapshot(docs, m); }, onError: (e) => { throw e; } }) };
+  });
+  movers[1].store.add(ev('옮기기 직전 폰 일정', 11));
+  movers.forEach((d) => d.signIn()); await settle();
+  assert.deepStrictEqual(movers[0].store.list().map((e) => e.title).sort(), [...pc.titles(), '옮기기 직전 폰 일정'].sort(), '옮긴 뒤에도 일정이 그대로');
+  assert.deepStrictEqual(movers[1].store.list().map((e) => e.title).sort(), movers[0].store.list().map((e) => e.title).sort());
+  assert.strictEqual(nb.docs.size, movers[0].store.allDocs().length, '삭제 표시까지 새 서버에 올라감');
+  assert.ok(movers.every((d) => d.store.owner === 'new-uid' && Object.keys(d.store.dirty).length === 0));
+  ok('새 서버(Firebase 프로젝트)로 옮기기: 두 기기 일정이 지워지지 않고 새 서버로 올라가 합쳐짐');
 
   const mid = new Backend(); const m1 = device(mid, 'A'); m1.signIn(); await settle();
   m1.dev.online = false; m1.store.add(ev('캐시 단계에서는 올리지 않음')); await settle();

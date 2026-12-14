@@ -32,7 +32,7 @@ onAuthStateChanged(auth, (user) => {
   state('connecting');
   unsub = listen(fs, db, user.uid, {
     onSnapshot: (docs, meta) => {
-      send({ type: 'snapshot', uid: user.uid, docs, fromCache: meta.fromCache });
+      send({ type: 'snapshot', uid: user.uid, project: firebaseConfig.projectId, docs, fromCache: meta.fromCache });
       state(meta.fromCache ? (navigator.onLine ? 'connecting' : 'offline') : 'online');
     },
     onError: (err) => state('error', { error: friendlyError(err), code: err.code }),

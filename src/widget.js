@@ -544,6 +544,7 @@ $('#next').onclick = () => changeMonth(1);
 $('#today').onclick = () => changeMonth(0);
 $('#add').onclick = () => openForm(null);
 $('#listAdd').onclick = () => openForm(null, selected);
+$('#memo').onclick = () => api.memoNew(); // 📝 새 포스트잇을 바탕화면에 붙이고 바로 적는다
 $('#gear').onclick = () => api.gear(); // 한 번만 눌러도 설정창이 열리고, 붙어 있었다면 풀려서 위치·크기를 조정할 수 있다
 $('#assist').onclick = () => api.openAssistant([]);
 

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>메모 모아보기</title>
+<link rel="stylesheet" href="memos.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>📝 메모</h1>
+    <button type="button" id="new" class="primary">＋ 새 메모 붙이기</button>
+  </header>
+  <p class="hint">새 메모는 바탕화면에 포스트잇으로 붙어요. 포스트잇을 끌어 옮기고, 가장자리를 끌어 크기를 바꿔요. 다 했거나 필요 없어지면 포스트잇의 <b>✓</b>를 누르세요. 폰 앱의 메모와도 맞춰져요. 단축키 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> = 새 메모</p>
+
+  <section>
+    <div class="head"><h2>붙어 있는 메모 <span id="nActive"></span></h2><button type="button" id="showAll">모두 앞으로 보기</button></div>
+    <ul id="active" class="list"></ul>
+    <p class="empty" id="activeEmpty" hidden>붙어 있는 메모가 없어요.</p>
+  </section>
+
+  <section>
+    <div class="head"><h2>마무리한 메모 <span id="nDone"></span></h2><button type="button" id="clearDone">모두 지우기</button></div>
+    <ul id="done" class="list"></ul>
+    <p class="empty" id="doneEmpty" hidden>마무리한 메모가 없어요.</p>
+  </section>
+</main>
+<script src="memos.js"></script>
+</body>
+</html>

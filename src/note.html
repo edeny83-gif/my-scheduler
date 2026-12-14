@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>메모</title>
+<link rel="stylesheet" href="note.css">
+</head>
+<body>
+  <header class="bar">
+    <button type="button" id="color" class="dot" title="색 바꾸기" aria-label="색 바꾸기"></button>
+    <button type="button" id="new" title="새 메모 붙이기" aria-label="새 메모 붙이기">＋</button>
+    <span class="grip" title="끌어서 옮기기"></span>
+    <button type="button" id="done" class="done" title="마무리 (다 했거나 필요 없어진 메모를 치워요. 메모 모아보기에서 되살릴 수 있어요)" aria-label="마무리">✓</button>
+  </header>
+  <textarea id="text" spellcheck="false" placeholder="급한 메모를 적으세요" aria-label="메모 내용"></textarea>
+  <script src="note.js"></script>
+</body>
+</html>

@@ -4,8 +4,10 @@ const path = require('node:path');
 const { SyncEngine } = require('./sync-core');
 
 class SyncManager {
-  constructor({ store, log, onState }) {
+  constructor({ store, memos, log, onState }) {
     this.store = store;
+    this.memos = memos || null; // 포스트잇 메모 저장소(memo-core MemoStore) — 같은 숨은 창으로 users/{uid}/memos 동기화
+    this.memoHandlers = null;
     this.log = log || (() => {});
     this.onState = onState || (() => {});
     this.state = { phase: 'starting', email: '', uid: '', error: '' };
@@ -36,6 +38,18 @@ class SyncManager {
     this.engine = new SyncEngine({ store: this.store, remote, log: this.log });
     this.engine.start();
 
+    if (this.memos) {
+      const memoRemote = {
+        start: (h) => { this.memoHandlers = h; },
+        push: async (docs) => {
+          const r = await this.request({ cmd: 'push-memos', docs });
+          if (!r.ok) { const e = new Error(r.error || '메모 올리기 실패'); e.code = r.code; throw e; }
+        },
+      };
+      this.memoEngine = new SyncEngine({ store: this.memos, remote: memoRemote, log: this.log });
+      this.memoEngine.start();
+    }
+
     setTimeout(() => {
       if (this.isReady) return;
       this.state = { phase: 'error', email: '', uid: '', error: '동기화 모듈을 불러오지 못했습니다 (src/sync-window.bundle.js가 없습니다)' };
@@ -57,10 +71,16 @@ class SyncManager {
       if (this.handlers) this.handlers.onSnapshot(m.docs, { fromCache: m.fromCache });
       return;
     }
+    if (m.type === 'memo-snapshot') {
+      if (!this.memos) return;
+      this.memos.claimOwner(m.uid, m.project);
+      if (this.memoHandlers) this.memoHandlers.onSnapshot(m.docs, { fromCache: m.fromCache });
+      return;
+    }
     if (m.type === 'state') {
       this.state = { phase: m.phase, email: m.email, uid: m.uid, error: m.error, code: m.code };
-      if (m.phase === 'signed-out') this.engine.reset();
-      if (m.phase === 'online') this.engine.flush();
+      if (m.phase === 'signed-out') { this.engine.reset(); this.memoEngine?.reset(); }
+      if (m.phase === 'online') { this.engine.flush(); this.memoEngine?.flush(); }
       this.log('동기화 상태', m.phase, m.error || '');
       this.onState(this.state);
     }
@@ -72,7 +92,7 @@ class SyncManager {
     const id = ++this.seq;
     return new Promise((resolve) => {
       // 올리기(push)는 인터넷이 끊겨 있으면 연결될 때까지 기다린다. 로그인·로그아웃만 시간 제한.
-      const timer = msg.cmd === 'push' ? null : setTimeout(() => { this.pending.delete(id); resolve({ ok: false, error: '응답이 없습니다. 인터넷 연결을 확인하세요.' }); }, 30_000);
+      const timer = (msg.cmd === 'push' || msg.cmd === 'push-memos') ? null : setTimeout(() => { this.pending.delete(id); resolve({ ok: false, error: '응답이 없습니다. 인터넷 연결을 확인하세요.' }); }, 30_000);
       this.pending.set(id, (r) => { if (timer) clearTimeout(timer); resolve(r); });
       this.win.webContents.send('cmd', { id, ...msg });
     });

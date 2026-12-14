@@ -1,7 +1,9 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, shell, net, dialog, safeStorage, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, screen, Notification, shell, net, dialog, safeStorage, clipboard, globalShortcut } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { LocalStore } = require('./store');
+const { LocalStore, LocalMemoStore } = require('./store');
+const { MEMO_COLORS, memoTitle } = require('./memo-core');
+const { createNotes, MIN: NOTE_MIN } = require('./notes');
 const { Feeds } = require('./feeds');
 const pin = require('./pin');
 const { createDock } = require('./dock');
@@ -119,7 +121,9 @@ const DEFAULTS = {
 let settings;
 let store;
 let feeds;
-let widget, settingsWin, assistantWin, tray;
+let widget, settingsWin, assistantWin, memosWin, tray;
+let memos = null;   // 포스트잇 메모 저장소 (memos.json, 폰과 동기화)
+let notes = null;   // 바탕화면 포스트잇 창들 (notes.js)
 let dock = null;
 let apiServer = null;
 let sync = null;
@@ -288,6 +292,69 @@ function openSettings(section) {
   settingsWin.loadFile(path.join(__dirname, 'src', 'settings.html'), hash ? { hash } : undefined);
 }
 
+// ---------- 포스트잇 메모 ----------
+// 붙어 있는 메모마다 작은 창(src/note.html)을 바탕화면 위에 띄운다. 내용은 memos.json(폰과 동기화), 위치는 memo-layout.json(이 PC 전용).
+const NEW_MEMO_KEY = 'CommandOrControl+Alt+M';
+const memoState = () => ({ active: memos.list(), done: memos.doneList() });
+
+function createNoteWindow(rect, memo) {
+  const w = new BrowserWindow({
+    ...rect,
+    minWidth: NOTE_MIN.width, minHeight: NOTE_MIN.height,
+    frame: false, transparent: false, resizable: true, hasShadow: true, // 투명 창이 아니라서 크기 조절을 Windows에 맡겨도 된다
+    maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: false,
+    show: false, backgroundColor: memo.color, title: '메모',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  w.loadFile(path.join(__dirname, 'src', 'note.html'), { query: { id: memo.id } });
+  w.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) log('메모 창 오류:', msg); });
+  return w;
+}
+
+function setupNotes() {
+  memos.on('change', () => {
+    try { notes.sync(); } catch (e) { log('포스트잇 맞추기 실패', e); }
+    broadcast('memos', memoState());
+  });
+  notes = createNotes({
+    memos,
+    createWindow: createNoteWindow,
+    workAreas: () => [screen.getPrimaryDisplay().workArea, ...screen.getAllDisplays().map((d) => d.workArea)],
+    avoid: () => (widget && !widget.isDestroyed() ? [widget.getBounds()] : []),
+    loadLayout: () => JSON.parse(fs.readFileSync(userFile('memo-layout.json'), 'utf8')),
+    saveLayout: (obj) => fs.writeFileSync(userFile('memo-layout.json'), JSON.stringify(obj, null, 2)),
+    sink: (w) => pin.toBottom(w),
+    log,
+  });
+  notes.sync();
+  try {
+    if (!globalShortcut.register(NEW_MEMO_KEY, () => notes.create())) log('메모 단축키를 등록하지 못했습니다(다른 프로그램이 쓰는 중)', NEW_MEMO_KEY);
+  } catch (e) { log('메모 단축키 오류', e); }
+}
+
+function openMemos() {
+  if (memosWin && !memosWin.isDestroyed()) { memosWin.show(); return memosWin.focus(); }
+  memosWin = new BrowserWindow({
+    width: 460, height: 620, minWidth: 380, minHeight: 360,
+    title: '메모 모아보기', autoHideMenuBar: true, backgroundColor: '#18212c',
+    icon: path.join(__dirname, 'assets', 'tray.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  memosWin.loadFile(path.join(__dirname, 'src', 'memos.html'));
+}
+
+function finishMemo(id, done) {
+  const m = memos.setDone(id, done);
+  if (done) {
+    try {
+      const n = new Notification({ title: '📝 메모를 마무리했어요', body: `${memoTitle(m)}\n(되살리려면 눌러서 메모 모아보기)`, silent: true });
+      n.on('click', () => openMemos());
+      n.show();
+    } catch (e) { log('메모 알림 실패', e); }
+  } else notes.show(id);
+  return true;
+}
+
 // ---------- 트레이 ----------
 function createTray() {
   tray = new Tray(path.join(__dirname, 'assets', 'tray.png'));
@@ -297,6 +364,10 @@ function createTray() {
 }
 function buildTrayMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '📝 새 메모 (Ctrl+Alt+M)', click: () => notes.create() },
+    { label: '메모 모아보기', click: () => openMemos() },
+    { label: '포스트잇 모두 앞으로 보기', click: () => notes.showAll() },
+    { type: 'separator' },
     { label: '일정 추가', click: () => { if (settings.locked) updateSettings({ locked: false }); windowAction('show'); if (settings.docked) dock.activate(); widget.webContents.send('open-add'); } },
     { label: 'AI 비서 (파일로 일정 만들기)', click: () => openAssistant() },
     { label: '클라우드 동기화 (폰 연동)', click: () => openSettings('s-sync') },
@@ -608,6 +679,17 @@ ipcMain.on('dock-rearm', () => dock.rearm());
 ipcMain.handle('refresh-feeds', () => feeds.refresh());
 ipcMain.handle('window-action', (_e, name) => windowAction(name));
 
+ipcMain.handle('memo-list', () => memoState());
+ipcMain.handle('memo-get', (_e, id) => ({ memo: memos.get(String(id)), colors: MEMO_COLORS }));
+ipcMain.handle('memo-new', (_e, init) => notes.create({ text: String((init && init.text) || ''), ...(init && init.color ? { color: init.color } : {}) }));
+ipcMain.handle('memo-update', (_e, id, patch) => { memos.update(String(id), patch || {}); return true; });
+ipcMain.handle('memo-done', (_e, id, done) => finishMemo(String(id), !!done));
+ipcMain.handle('memo-remove', (_e, id) => memos.remove(String(id)));
+ipcMain.handle('memo-show', (_e, id) => notes.show(String(id)));
+ipcMain.handle('memo-show-all', () => notes.showAll());
+ipcMain.handle('memo-clear-done', () => memos.remove(memos.doneList().map((m) => m.id)));
+ipcMain.handle('open-memos', () => openMemos());
+
 ipcMain.handle('sync-status', () => sync.status());
 ipcMain.handle('sync-login', async (_e, email, password) => {
   const r = await sync.login(String(email || ''), String(password || ''));
@@ -701,10 +783,11 @@ app.whenReady().then(() => {
   store = new LocalStore(app.getPath('userData'));
   log('단계2 일정 저장소');
   store.on('change', (list) => broadcast('events', list));
+  memos = new LocalMemoStore(app.getPath('userData'));
 
   // 클라우드 동기화: 로그인하면 폰과 실시간으로 맞춘다 (로그인 전에는 이 PC에서만 동작)
   sync = new SyncManager({
-    store, log,
+    store, memos, log,
     onState: (s) => {
       broadcast('sync-state', s);
       if (s.phase === 'signed-out' && !settings.syncPrompted) { // 처음 한 번만 로그인 안내
@@ -729,6 +812,7 @@ app.whenReady().then(() => {
   log('단계3 창 만들기 시작');
   createWidget();
   log('단계4 창 생성 완료');
+  try { setupNotes(); log('포스트잇', memos.list().length + '장'); } catch (e) { log('포스트잇 준비 실패', e); }
   try { createTray(); } catch (e) { log('트레이 생성 실패', e); }
   log('단계5 트레이 완료');
   feeds.configure(settings);
@@ -765,4 +849,4 @@ app.whenReady().then(() => {
 });
 app.on('second-instance', () => { log('두 번째 실행 → 기존 위젯 앞으로'); windowAction('show'); });
 app.on('window-all-closed', () => { /* 트레이에 상주 */ });
-app.on('will-quit', () => { dock?.dispose(); apiServer?.close(); });
+app.on('will-quit', () => { dock?.dispose(); notes?.dispose(); try { globalShortcut.unregisterAll(); } catch {} apiServer?.close(); });

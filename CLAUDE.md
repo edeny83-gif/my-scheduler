@@ -39,6 +39,7 @@ Windows 바탕화면 캘린더 위젯(Electron). 일정의 원본은 이 PC의 J
 - 시험: `npm test`의 `dock.test.js`가 가짜 창·가짜 user32·가짜 시계로 상태 흐름과 창 순서(바탕화면 바로 위, 항상-위 창 뒤에 끼지 않음)를 확인한다. 실제 Windows 동작은 이 환경에서 못 본다 → 문제가 생기면 `startup.log`의 "붙임" 줄을 요청한다.
 
 ## 클라우드 동기화
+- Firebase 프로젝트 `my-scheduler-526f0`(사용자 계정 소유, 2026-12에 다른 계정 소유였던 `my-scheduler-e7b5f`에서 옮김). 저장 파일의 `project`에 어느 프로젝트의 계정인지 기록하고, `claimOwner(uid, project)`는 프로젝트가 바뀌면 이 기기 일정을 지운 채 시작하지 않고 새 서버로 올린다(같은 프로젝트의 다른 계정만 비움).
 - 서버 경로 `users/{uid}/events/{id}`. 필드: title,start,end,allDay,location,memo,color,remind,source,createdAt,updatedAt,deleted (모두 숫자 ms·기본 타입).
 - **updatedAt이 큰 쪽이 이긴다.** 삭제는 `deleted:true`(묘비)로 남겨 전달. 이 기기에서 바꾼 뒤 못 올린 일정은 `events.json`의 `dirty`에 기록, 서버 첫 응답 후 올린다.
 - 인터넷 연결은 **숨은 BrowserWindow(Chromium)** 가 맡는다 → 학교 망의 프록시·인증서 검사에서도 시스템 설정을 따른다. Node(gRPC)로 옮기지 말 것. 로그인 상태는 이 창의 IndexedDB에 보관(비밀번호 저장 안 함).

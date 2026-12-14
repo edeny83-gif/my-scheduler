@@ -98,6 +98,7 @@ class LocalDocStore {
     this.map = new Map();
     const d = data && typeof data === 'object' ? data : {};
     this.owner = d.owner || null;
+    this.project = d.project || null; // 어느 서버(Firebase 프로젝트)의 계정인지. 예전 파일에는 없음
     this.dirty = d.dirty && typeof d.dirty === 'object' ? { ...d.dirty } : {};
     const cutoff = this.now() - 180 * DAY; // 오래된 삭제 표시는 이 기기에서만 정리
     for (const raw of Array.isArray(d.events) ? d.events : []) {
@@ -112,7 +113,7 @@ class LocalDocStore {
   on(event, fn) { this.handlers[event].add(fn); return () => this.handlers[event].delete(fn); }
   _emitChange() { const l = this.list(); for (const fn of this.handlers.change) fn(l); }
   _emitLocal(docs) { for (const fn of this.handlers['local-write']) fn(docs); }
-  snapshot() { return { version: 1, owner: this.owner, dirty: this.dirty, events: [...this.map.values()] }; }
+  snapshot() { return { version: 1, owner: this.owner, ...(this.project ? { project: this.project } : {}), dirty: this.dirty, events: [...this.map.values()] }; }
   _save(emit = true) {
     try {
       const r = this._persist(this.snapshot());
@@ -172,11 +173,17 @@ class LocalDocStore {
     if (any) this._save(false);
   }
 
-  /** 로그인한 계정 확인. 이전과 다른 계정이면 이 기기의 일정을 비우고 true */
-  claimOwner(uid) {
-    if (this.owner === uid) return false;
-    const hadOther = !!this.owner;
+  /**
+   * 로그인한 계정 확인. 같은 서버의 다른 계정이면 이 기기의 일정을 비우고 true.
+   * project(Firebase 프로젝트 ID)가 바뀐 경우 = 서버를 옮긴 것 → 일정을 그대로 두고(false),
+   * 서버의 첫 전체 응답 때 새 서버에 없는 일정을 모두 올린다(applyRemote full).
+   */
+  claimOwner(uid, project = null) {
+    const moved = !!this.owner && !!project && this.project !== project;
+    if (this.owner === uid && !moved && (!project || this.project === project)) return false;
+    const hadOther = !!this.owner && this.owner !== uid && !moved;
     this.owner = uid;
+    if (project) this.project = project;
     if (hadOther) { this.map.clear(); this.dirty = {}; }
     this._save(hadOther);
     return hadOther;

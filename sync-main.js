@@ -53,7 +53,7 @@ class SyncManager {
       return;
     }
     if (m.type === 'snapshot') {
-      if (this.store.claimOwner(m.uid)) this.log('다른 계정으로 로그인해서 이 PC의 일정을 새 계정의 데이터로 바꿉니다');
+      if (this.store.claimOwner(m.uid, m.project)) this.log('다른 계정으로 로그인해서 이 PC의 일정을 새 계정의 데이터로 바꿉니다');
       if (this.handlers) this.handlers.onSnapshot(m.docs, { fromCache: m.fromCache });
       return;
     }

@@ -78,6 +78,14 @@ const ev = (title, day = 1) => ({ title, start: Date.UTC(2026, 9, day), end: nul
   assert.strictEqual(s.list().length, 0); assert.strictEqual(s.allDocs().length, 1, '삭제는 표시로 남음'); assert.ok(s.dirty[id]);
   assert.throws(() => s.update(id, ev('x')), /찾을 수 없/);
   assert.throws(() => s.addMany([ev('ok'), { title: '', start: 1 }]), /제목/); assert.strictEqual(s.allDocs().length, 1, '하나라도 잘못되면 전부 취소');
+  // origin(새 필드): 알림 제안 카드로 들어온 일정 표시. 고쳐도 남고, 서버 왕복도 되고, 모르는 값·옛 문서는 ''
+  const oid = s.add({ ...ev('제출'), origin: 'inbox' }); s.update(oid, ev('제출(고침)'));
+  assert.strictEqual(s.get(oid).origin, 'inbox');
+  assert.strictEqual(fromRemote('o', toRemote(s.get(oid))).origin, 'inbox');
+  assert.strictEqual(toRemote({ id: 'p', ...ev('직접') }).origin, null);
+  assert.strictEqual(fromRemote('q', { title: 'x', start: 1, updatedAt: 1, origin: 'hack' }).origin, '');
+  assert.strictEqual(fromRemote('r', { title: 'x', start: 1, updatedAt: 1 }).origin, '');
+  ok('origin(어디서 온 일정인지): 고쳐도 유지, 서버 왕복, 옛 문서·모르는 값은 빈 값');
   const old = new LocalDocStore({ now: () => 9e12, persist: () => {}, data: { events: [{ id: 'g', title: 'x', start: 1, updatedAt: 1, deleted: true }, { id: 'h', title: 'y', start: 1, updatedAt: 1 }] } });
   assert.deepStrictEqual(old.allDocs().map((d) => d.id), ['h'], '오래된 삭제 표시만 정리');
   const o = new LocalDocStore({ now: tick, persist: () => {} }); o.add(ev('a'));

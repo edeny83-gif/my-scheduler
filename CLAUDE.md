@@ -50,8 +50,10 @@ Windows 바탕화면 캘린더 위젯(Electron). 일정의 원본은 이 PC의 J
 ```
 { id, title, start(ms), end(ms|null), allDay, location, memo,
   color("#rrggbb" 또는 ""=기본색), remind(시작 몇 분 전, number[]),
-  source(""=직접 입력 | "ai"=비서 창 | "claude-code"), createdAt, updatedAt }
+  source(""=직접 입력 | "ai"=비서 창 | "claude-code"),
+  origin(""|"inbox"=폰 알림 제안 카드 승인|"claude"=Claude MCP, 새 필드), createdAt, updatedAt }
 ```
+- `origin`은 고칠 때 넘기지 않으면 원래 값이 남는다(`clean`이 줄 때만 넣음). 폰 저장소(my-scheduler-mobile)의 생활 데이터 브리지 2단계에서 추가.
 - **종일 일정의 end = 마지막 날 00:00 (포함)**. 예: 10/12~10/14 → start=10/12 00:00, end=10/14 00:00.
   iCal의 DTEND(다음 날, 미포함)는 feeds.js에서 하루 빼서 맞춘다.
 - 여러 날 일정 = 마지막 날 > 첫날. 달력에서 ←── 제목 ──→ 로 이어서 그린다.

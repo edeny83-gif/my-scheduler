@@ -8,7 +8,9 @@
 //     (오래된 데이터로 서버의 최신본을 덮어쓰지 않기 위해).
 //  4) 앱이 꺼져 있거나 인터넷이 없어도 이 기기의 파일/저장소가 원본이다. 연결되면 알아서 맞춘다.
 
-const FIELDS = ['title', 'start', 'end', 'allDay', 'location', 'memo', 'color', 'remind', 'source'];
+const FIELDS = ['title', 'start', 'end', 'allDay', 'location', 'memo', 'color', 'remind', 'source', 'origin'];
+// origin: 일정이 어디서 왔는지(새 필드, 비어 있으면 직접 입력 등). 'inbox' = 알림 수집 제안 카드를 승인, 'claude' = Claude(MCP)가 추가
+const ORIGINS = ['inbox', 'claude'];
 const DAY = 86_400_000;
 
 /** 저장 전 검사·정리 (PC·폰 공통) */
@@ -26,6 +28,8 @@ function clean(e) {
     // 종일 일정은 00:00 기준이라 음수 허용 (-480 = 당일 오전 8시)
     remind: [...new Set((e.remind || []).map(Number).filter((n) => Number.isInteger(n) && n >= -1440 && n <= 40320))].sort((a, b) => a - b),
     source: ['ai', 'claude-code'].includes(e.source) ? e.source : '',
+    // origin은 줄 때만 넣는다 → 고칠 때(origin 없이 저장) 원래 값이 남는다
+    ...(ORIGINS.includes(e.origin) ? { origin: e.origin } : {}),
   };
 }
 
@@ -51,7 +55,7 @@ function fromRemote(id, x) {
     end: x.end == null ? null : Number(x.end), allDay: !!x.allDay,
     location: String(x.location ?? ''), memo: String(x.memo ?? ''), color: String(x.color ?? ''),
     remind: Array.isArray(x.remind) ? x.remind.map(Number).filter(Number.isFinite) : [],
-    source: String(x.source ?? ''), createdAt: Number(x.createdAt) || updatedAt, updatedAt, deleted,
+    source: String(x.source ?? ''), origin: ORIGINS.includes(x.origin) ? x.origin : '', createdAt: Number(x.createdAt) || updatedAt, updatedAt, deleted,
   };
 }
 
@@ -287,4 +291,4 @@ function friendlyError(e) {
   return MESSAGES[code] || (e && e.message) || '알 수 없는 오류';
 }
 
-module.exports = { FIELDS, clean, toRemote, fromRemote, mergeRemote, LocalDocStore, SyncEngine, listen, pushDocs, friendlyError };
+module.exports = { FIELDS, ORIGINS, clean, toRemote, fromRemote, mergeRemote, LocalDocStore, SyncEngine, listen, pushDocs, friendlyError };

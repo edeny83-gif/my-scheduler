@@ -4,6 +4,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import * as fs from 'firebase/firestore';
 import { firebaseConfig } from './firebase-config.js';
 import { listen, pushDocs, friendlyError } from '../sync-core.js';
+import { listenMemos, pushMemos } from '../memo-core.js';
 
 const send = (msg) => window.bridge.send(msg);
 const app = initializeApp(firebaseConfig);
@@ -18,13 +19,17 @@ try {
 }
 
 let unsub = null;
+let unsubMemos = null; // 포스트잇 메모(users/{uid}/memos)
 let phase = 'signed-out';
 function state(p, extra = {}) {
   phase = p;
   const u = auth.currentUser;
   send({ type: 'state', phase: p, email: u ? u.email || '' : '', uid: u ? u.uid : '', error: extra.error || '', code: extra.code || '' });
 }
-function detach() { if (unsub) { unsub(); unsub = null; } }
+function detach() {
+  if (unsub) { unsub(); unsub = null; }
+  if (unsubMemos) { unsubMemos(); unsubMemos = null; }
+}
 
 onAuthStateChanged(auth, (user) => {
   detach();
@@ -36,6 +41,10 @@ onAuthStateChanged(auth, (user) => {
       state(meta.fromCache ? (navigator.onLine ? 'connecting' : 'offline') : 'online');
     },
     onError: (err) => state('error', { error: friendlyError(err), code: err.code }),
+  });
+  unsubMemos = listenMemos(fs, db, user.uid, {
+    onSnapshot: (docs, meta) => send({ type: 'memo-snapshot', uid: user.uid, project: firebaseConfig.projectId, docs, fromCache: meta.fromCache }),
+    onError: (err) => console.error('메모 동기화 오류: ' + friendlyError(err)),
   });
 });
 window.addEventListener('offline', () => { if (auth.currentUser) state('offline'); });
@@ -54,6 +63,11 @@ window.bridge.onCommand(async (msg) => {
       const u = auth.currentUser;
       if (!u) throw Object.assign(new Error('로그인이 필요합니다'), { code: 'signed-out' });
       await pushDocs(fs, db, u.uid, msg.docs);
+      reply({ ok: true });
+    } else if (msg.cmd === 'push-memos') {
+      const u = auth.currentUser;
+      if (!u) throw Object.assign(new Error('로그인이 필요합니다'), { code: 'signed-out' });
+      await pushMemos(fs, db, u.uid, msg.docs);
       reply({ ok: true });
     } else reply({ ok: false, error: '알 수 없는 명령입니다' });
   } catch (e) {

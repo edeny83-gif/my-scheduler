@@ -59,9 +59,9 @@ body.docked .rz { display: none; }
 .shield { position: absolute; inset: 0; z-index: 20; display: none; border-radius: 16px; cursor: default; -webkit-app-region: no-drag; }
 body.shielded .shield { display: block; }
 /* ⚙만 보호막 위에서 한 번만 눌러도 열린다 */
-#gear { position: relative; z-index: 30; }
-body.shielded .tools button:not(#gear) { opacity: .3; }
-body.shielded #gear { opacity: .95; }
+#gear, #memo { position: relative; z-index: 30; } /* 붙어 있을 때도(보호막 위) 한 번에 눌린다 */
+body.shielded .tools button:not(#gear):not(#memo) { opacity: .3; }
+body.shielded #gear, body.shielded #memo { opacity: .95; }
 body.shielded .shield:hover::after {
   content: "더블클릭하면 입력할 수 있어요"; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
   padding: 5px 12px; border-radius: 999px; background: rgba(10, 16, 24, .78); color: #fff; font-size: 12px; text-shadow: none; white-space: nowrap; pointer-events: none;

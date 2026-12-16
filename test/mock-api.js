@@ -68,6 +68,29 @@
     },
     restoreItems: async (list) => { events.push(...list.map((e) => ({ ...e, id: String(Math.random()) }))); listeners.events?.(events); },
     undoItems: async (ids) => { events = events.filter((x) => !ids.includes(x.id)); listeners.events?.(events); },
+    // 포스트잇 메모(note.html·memos.html 미리보기): ?id=m1 이면 그 메모
+    ...(() => {
+      const COLORS = ['#fff3a3', '#ffd0dc', '#c9f2d0', '#cfe6ff', '#ffe0b8'];
+      let memos = [
+        { id: 'm1', text: '3교시 끝나고 교무실에 출석부 내기!\n학부모 상담 전화 2건 회신', color: COLORS[0], done: false, doneAt: 0, createdAt: d(0, 8), updatedAt: d(0, 8) },
+        { id: 'm2', text: '체육대회 물품 신청 (금요일까지)', color: COLORS[1], done: false, doneAt: 0, createdAt: d(0, 9), updatedAt: d(0, 9) },
+        { id: 'm3', text: '현장체험학습 동의서 걷기', color: COLORS[2], done: true, doneAt: d(-1, 15), createdAt: d(-2, 9), updatedAt: d(-1, 15) },
+      ];
+      const state = () => ({ active: memos.filter((m) => !m.done), done: memos.filter((m) => m.done) });
+      const changed = () => { listeners.memos?.(state()); for (const m of memos) listeners.memo?.(m); };
+      window.__mock.memos = () => memos;
+      return {
+        memoList: async () => state(),
+        memoGet: async (id) => ({ memo: memos.find((m) => m.id === id) || null, colors: COLORS }),
+        memoNew: async () => { const id = 'm' + Date.now(); memos.push({ id, text: '', color: COLORS[0], done: false, doneAt: 0, createdAt: Date.now(), updatedAt: Date.now() }); window.__mock.calls.push('memoNew'); changed(); return id; },
+        memoUpdate: async (id, p) => { memos = memos.map((m) => m.id === id ? { ...m, ...p, updatedAt: Date.now() } : m); changed(); },
+        memoDone: async (id, done) => { memos = memos.map((m) => m.id === id ? { ...m, done, doneAt: done ? Date.now() : 0 } : m); changed(); },
+        memoRemove: async (id) => { memos = memos.filter((m) => m.id !== id); changed(); },
+        memoShow: async () => {}, memoShowAll: async () => {},
+        memoClearDone: async () => { memos = memos.filter((m) => !m.done); changed(); },
+        openMemos: async () => {},
+      };
+    })(),
     on: (ch, cb) => { listeners[ch] = cb; },
   };
 })();

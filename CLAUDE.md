@@ -27,6 +27,9 @@ Windows 바탕화면 캘린더 위젯(Electron). 일정의 원본은 이 PC의 J
 | `src/assistant.*` | AI 비서 창 (파일 올리기 → 결과 확인·수정 → 추가/되돌리기) |
 | `src/index.html·widget.css·widget.js` | 달력 위젯 화면. 맨 아래 빠른 입력 칸(글·🎤 말 → IPC `ai-command` → `ai.analyzeCommand`, 설정 `showQuick`) |
 | `src/settings.*` | 설정 창(⚙) |
+| `memo-core.js` | **포스트잇 메모(PC·폰 공통, 폰의 `src/core/memo-core.js`와 내용이 같아야 함)**: `MemoStore`(추가·고치기·마무리·지우기, 일정과 같은 동기화 규칙), `users/{uid}/memos` 구독·올리기. 메모 = `{id,text,color,done,doneAt,createdAt,updatedAt,deleted}` |
+| `notes.js` `src/note.*` | **바탕화면 포스트잇**: 붙어 있는(마무리 전) 메모마다 작은 창(투명 아님·크기 조절 가능). 평소 바탕화면 바로 위(`pin.toBottom`), 누르면 앞으로 와서 적고 다른 곳을 누르면 다시 내려감. 글은 0.5초 뒤 자동 저장, 빈 채로 떠나면 떼어 냄. ✓ = 마무리(창 닫힘·알림), ● = 색 바꾸기, ＋ = 새 메모. 위치·크기는 이 PC 전용 `memo-layout.json`. 위젯 📝(보호막 위에서도 한 번에)·트레이·`Ctrl+Alt+M`으로 새 메모. `test/notes.test.js` |
+| `src/memos.*` | 메모 모아보기(트레이): 붙어 있는 메모(보기·마무리)·마무리한 메모(되살리기·지우기) |
 | `test/` | `npm test`(iCal·저장·추출·AI 요청 형태·MCP 시험), `mock-api.js`·`mock-assistant.js`(브라우저 미리보기용 가짜 api), `fixtures/`(샘플 HWP·HWPX·DOCX) |
 
 ## 바탕화면에 붙이기 (설치) — `dock.js`

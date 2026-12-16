@@ -1,0 +1,29 @@
+/* 바탕화면 포스트잇 한 장 */
+:root { --paper: #fff3a3; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--paper);
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(0, 0, 0, 0) 34px);
+  font-family: 'Malgun Gothic', '맑은 고딕', system-ui, sans-serif; color: #2b2b2b;
+  border: 1px solid rgba(0, 0, 0, .12);
+  transition: opacity .25s ease, transform .25s ease;
+}
+body.leaving { opacity: 0; transform: scale(.94); }
+.bar { display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 4px 0 6px; -webkit-app-region: drag; user-select: none; }
+.grip { flex: 1; height: 100%; }
+.bar button {
+  -webkit-app-region: no-drag; border: 0; background: transparent; color: #5b5440; cursor: pointer;
+  min-width: 30px; height: 28px; border-radius: 7px; font-size: 16px; line-height: 1; opacity: .55;
+}
+body:hover .bar button, .bar button:focus-visible { opacity: 1; }
+.bar button:hover { background: rgba(0, 0, 0, .08); }
+.dot { display: grid; place-items: center; }
+.dot::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--next, #ffd0dc); border: 1px solid rgba(0, 0, 0, .25); }
+.done { font-weight: 700; color: #2f7d3b !important; font-size: 17px !important; }
+textarea {
+  flex: 1; width: 100%; resize: none; border: 0; outline: none; background: transparent; color: inherit;
+  padding: 2px 12px 12px; font: inherit; font-size: 15px; line-height: 1.5;
+}
+textarea::placeholder { color: rgba(0, 0, 0, .35); }
